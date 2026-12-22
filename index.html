@@ -151,6 +151,31 @@ async function gemini(chave,msgs){
     return d.candidates?.[0]?.content?.parts?.filter(p=>!p.thought).map(p=>p.text||'').join('')||'Não obtive resposta, Senhor.';
   }catch{return 'Não consegui me conectar, Senhor.'}
 }
+async function olhar(pergunta){
+  const chave=ler('chave','');
+  if(!chave||chave.startsWith('sk-ant-'))return 'Para enxergar, preciso da chave do Gemini, Senhor.';
+  let cam,v;
+  try{cam=await navigator.mediaDevices.getUserMedia({video:{facingMode:'user'}})}
+  catch{return 'Não tive permissão para usar a câmera, Senhor.'}
+  try{
+    v=document.createElement('video');v.muted=true;v.playsInline=true;v.srcObject=cam;
+    v.style.cssText='position:fixed;left:8px;bottom:8px;width:110px;border:1px solid var(--azul);border-radius:12px;transform:scaleX(-1);z-index:20';
+    document.body.append(v);await v.play();
+    await new Promise(r=>setTimeout(r,1500));
+    const c=document.createElement('canvas');c.width=640;c.height=Math.round(640*v.videoHeight/v.videoWidth);
+    c.getContext('2d').drawImage(v,0,0,c.width,c.height);
+    cam.getTracks().forEach(t=>t.stop());
+    const r=await fetch('https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent',{method:'POST',signal:AbortSignal.timeout(30000),
+      headers:{'content-type':'application/json','x-goog-api-key':chave},
+      body:JSON.stringify({system_instruction:{parts:[{text:'Você é JARVIS. Descreva o que vê na foto em português do Brasil, em no máximo 3 frases, sem formatação, chamando o usuário de Senhor. Não identifique pessoas pelo rosto.'}]},
+        contents:[{role:'user',parts:[{text:pergunta},{inline_data:{mime_type:'image/jpeg',data:c.toDataURL('image/jpeg',0.8).split(',')[1]}}]}]})});
+    if(r.status===429)return 'O limite grátis do Gemini acabou por agora, Senhor.';
+    if(!r.ok)return 'O Gemini respondeu com o erro '+r.status+', Senhor.';
+    const d=await r.json();
+    return d.candidates?.[0]?.content?.parts?.filter(p=>!p.thought).map(p=>p.text||'').join('')||'Não consegui entender a imagem, Senhor.';
+  }catch{return 'Não consegui analisar a imagem, Senhor.'}
+  finally{cam.getTracks().forEach(t=>t.stop());v?.remove()}
+}
 async function pensar(){
   const chave=ler('chave','');
   if(!chave)return 'Para conversar, cole sua chave da API no campo abaixo e toque em Salvar, Senhor.';
@@ -180,7 +205,8 @@ async function comando(original){
   const APPS={whatsapp:'whatsapp://',youtube:'youtube://',spotify:'spotify://',instagram:'instagram://',mapas:'maps://',musica:'music://'};
   const alvo=n.replace(/whats ?app|whats\b|\bzap\b/,'whatsapp').replace(/you ?tube/,'youtube');
   const app=/\b(abra|abre|abrir|abri)\b/.test(alvo)?Object.keys(APPS).find(k=>alvo.includes(k)):undefined, vol=n.match(/\b(aumenta|aumentar|aumente|abaixa|abaixar|abaixe|diminui|diminuir|diminua|coloca|coloque|bota)?\s?(o )?volume\b/);
-  if(/\b(abra|abre|abrir|abri)\b.*\b(iron|hud)\b/.test(n)){falar('Abrindo Iron HUD, Senhor.');location.href='shortcuts://run-shortcut?name='+encodeURIComponent('Iron HUD')}
+  if(/o que (voce )?(esta |ta )?(ve\b|vendo|enxerga)|olh[ae] (isso|isto|pra mim|para mim|aqui)|use a camera/.test(n))falar(await olhar(t));
+  else if(/\b(abra|abre|abrir|abri)\b.*\b(iron|hud)\b/.test(n)){falar('Abrindo Iron HUD, Senhor.');location.href='shortcuts://run-shortcut?name='+encodeURIComponent('Iron HUD')}
   else if(APPS[app]){falar('Abrindo '+app+', Senhor.');location.href=APPS[app]}
   else if(vol){
     const v=Math.min(100,+(n.match(/\d+/)?.[0]??(/^(abaix|dimin)/.test(n)?30:/maximo/.test(n)?100:70)));
