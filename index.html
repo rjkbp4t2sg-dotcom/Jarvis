@@ -143,7 +143,7 @@ async function gemini(chave,msgs){
   try{
     const r=await fetch('https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent',{method:'POST',signal:AbortSignal.timeout(30000),
       headers:{'content-type':'application/json','x-goog-api-key':chave},
-      body:JSON.stringify({system_instruction:{parts:[{text:`Você é JARVIS, assistente pessoal. Responda em português do Brasil, em no máximo 3 frases, sem formatação, chamando o usuário de Senhor. Agora: ${new Date().toLocaleString('pt-BR')}. Lembretes salvos: ${mem.join('; ')||'nenhum'}.`}]},
+      body:JSON.stringify({system_instruction:{parts:[{text:`Você é JARVIS, assistente pessoal leal e eficiente, calmo, educado, com humor britânico discreto, sem bajulação. Nunca invente informações; se não souber, diga. Responda em português do Brasil, em no máximo 3 frases, sem formatação, chamando o usuário de Senhor. Agora: ${new Date().toLocaleString('pt-BR')}. Lembretes salvos: ${mem.join('; ')||'nenhum'}.`}]},
         contents:msgs.map(m=>({role:m.role==='user'?'user':'model',parts:[{text:m.content}]}))})});
     if(r.status===429)return 'O limite grátis do Gemini acabou por agora, Senhor.';
     if(!r.ok)return 'O Gemini respondeu com o erro '+r.status+'. Confira a chave, Senhor.';
@@ -186,7 +186,7 @@ async function pensar(){
     const r=await fetch('https://api.anthropic.com/v1/messages',{method:'POST',signal:AbortSignal.timeout(30000),
       headers:{'content-type':'application/json','x-api-key':chave,'anthropic-version':'2023-06-01','anthropic-dangerous-direct-browser-access':'true'},
       body:JSON.stringify({model:'claude-haiku-5-5',max_tokens:1000,
-        system:`Você é JARVIS, assistente pessoal. Responda em português do Brasil, em no máximo 3 frases, sem formatação, chamando o usuário de Senhor. Agora: ${new Date().toLocaleString('pt-BR')}. Lembretes salvos: ${mem.join('; ')||'nenhum'}.`,
+        system:`Você é JARVIS, assistente pessoal leal e eficiente, calmo, educado, com humor britânico discreto, sem bajulação. Nunca invente informações; se não souber, diga. Responda em português do Brasil, em no máximo 3 frases, sem formatação, chamando o usuário de Senhor. Agora: ${new Date().toLocaleString('pt-BR')}. Lembretes salvos: ${mem.join('; ')||'nenhum'}.`,
         messages:msgs})});
     if(r.status===401)return 'A chave da API foi recusada, Senhor.';
     if(!r.ok)return 'A API respondeu com o erro '+r.status+', Senhor.';
@@ -213,6 +213,17 @@ async function comando(original){
     falar('Volume em '+v+' por cento, Senhor.');location.href='shortcuts://run-shortcut?name=Volume&input=text&text='+v;
   }
   else if(/^(lembre|lembra)(se)? que /.test(n)){mem.push(t.replace(/^.*?(lembre|lembra)(-se)? que /i,''));gravar('mem',mem);falar('Registrado, Senhor.')}
+  else if(/^(bom dia|boa tarde|boa noite|resumo( do dia)?)$/.test(n)){
+    const c=await clima(),h=new Date().getHours();
+    falar(`${h<5?'Boa madrugada':h<12?'Bom dia':h<18?'Boa tarde':'Boa noite'}, Senhor. São ${hora()} de ${new Date().toLocaleDateString('pt-BR',{weekday:'long',day:'numeric',month:'long'})}. ${c} ${mem.length?'Seus lembretes: '+mem.join('; ')+'.':'Nenhum lembrete registrado.'}`);
+  }
+  else if(/^(esqueca|esquece|apague|apaga|remova|remove) /.test(n)&&!/memoria/.test(n)){
+    const limpa=x=>x.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'');
+    const alvoL=n.replace(/^\S+ (o |a )?(lembrete )?((de|da|do|sobre) )?((a|o) )?/,'').trim();
+    const achados=alvoL?mem.filter(m=>limpa(m).includes(alvoL)):[];
+    if(achados.length===1){mem=mem.filter(m=>m!==achados[0]);gravar('mem',mem);falar('Apaguei o lembrete: '+achados[0]+'.')}
+    else falar(achados.length?'Há mais de um assim, Senhor: '+achados.join('; ')+'. Seja mais específico.':'Não encontrei esse lembrete, Senhor.');
+  }
   else if(n.includes('acorda crianca')){
     const c=await clima(),h=new Date().getHours();
     const s=h<5?'Boa madrugada':h<12?'Bom dia':h<18?'Boa tarde':'Boa noite';
