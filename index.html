@@ -176,8 +176,9 @@ async function comando(original){
   registrar('eu',t);
   const n=t.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-z0-9 ]/g,'').replace(/^(hey |ei )?jarvis */,'');
   const APPS={whatsapp:'whatsapp://',youtube:'youtube://',spotify:'spotify://',instagram:'instagram://',mapas:'maps://',musica:'music://'};
-  const app=n.match(/^(abra|abre|abrir) (o |a )?(\w+)/)?.[3], vol=n.match(/^(aumenta|aumentar|aumente|abaixa|abaixar|abaixe|diminui|diminuir|diminua|coloca|coloque|bota)?\s?(o )?volume/);
-  if(/^(abra|abre|abrir)\b.*\b(iron|hud)\b/.test(n)){falar('Abrindo Iron HUD, Senhor.');location.href='shortcuts://run-shortcut?name='+encodeURIComponent('Iron HUD')}
+  const alvo=n.replace(/whats ?app|whats\b|\bzap\b/,'whatsapp').replace(/you ?tube/,'youtube');
+  const app=/\b(abra|abre|abrir|abri)\b/.test(alvo)?Object.keys(APPS).find(k=>alvo.includes(k)):undefined, vol=n.match(/\b(aumenta|aumentar|aumente|abaixa|abaixar|abaixe|diminui|diminuir|diminua|coloca|coloque|bota)?\s?(o )?volume\b/);
+  if(/\b(abra|abre|abrir|abri)\b.*\b(iron|hud)\b/.test(n)){falar('Abrindo Iron HUD, Senhor.');location.href='shortcuts://run-shortcut?name='+encodeURIComponent('Iron HUD')}
   else if(APPS[app]){falar('Abrindo '+app+', Senhor.');location.href=APPS[app]}
   else if(vol){
     const v=Math.min(100,+(n.match(/\d+/)?.[0]??(/^(abaix|dimin)/.test(n)?30:/maximo/.test(n)?100:70)));
