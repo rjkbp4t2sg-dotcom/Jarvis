@@ -57,7 +57,7 @@ body{background:linear-gradient(#38d5ff0d 1px,transparent 1px) 0 0/100% 28px,lin
 <div id="log" aria-live="polite"></div>
 <div class="linha"><input id="txt" placeholder="Digite ou dite um comando"><button id="ok">Enviar</button></div>
 <div class="linha"><select id="voz" aria-label="Voz"></select></div>
-<div class="linha"><input id="chave" type="password" placeholder="Chave da API Anthropic" autocomplete="off"><button id="salvar">Salvar</button></div>
+<div class="linha"><input id="chave" type="password" placeholder="Chave Gemini ou Anthropic" autocomplete="off"><button id="salvar">Salvar</button></div>
 <div class="linha"><input id="chaveVoz" type="password" placeholder="Chave ElevenLabs (opcional)" autocomplete="off"><button id="salvarVoz">Salvar</button></div>
 <div id="diag"></div>
 <script>
@@ -129,11 +129,24 @@ function clima(){
   });
 }
 
+async function gemini(chave,msgs){
+  try{
+    const r=await fetch('https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent',{method:'POST',signal:AbortSignal.timeout(30000),
+      headers:{'content-type':'application/json','x-goog-api-key':chave},
+      body:JSON.stringify({system_instruction:{parts:[{text:`Você é JARVIS, assistente pessoal. Responda em português do Brasil, em no máximo 3 frases, sem formatação, chamando o usuário de Senhor. Agora: ${new Date().toLocaleString('pt-BR')}. Lembretes salvos: ${mem.join('; ')||'nenhum'}.`}]},
+        contents:msgs.map(m=>({role:m.role==='user'?'user':'model',parts:[{text:m.content}]}))})});
+    if(r.status===429)return 'O limite grátis do Gemini acabou por agora, Senhor.';
+    if(!r.ok)return 'O Gemini respondeu com o erro '+r.status+'. Confira a chave, Senhor.';
+    const d=await r.json();
+    return d.candidates?.[0]?.content?.parts?.filter(p=>!p.thought).map(p=>p.text||'').join('')||'Não obtive resposta, Senhor.';
+  }catch{return 'Não consegui me conectar, Senhor.'}
+}
 async function pensar(){
   const chave=ler('chave','');
   if(!chave)return 'Para conversar, cole sua chave da API no campo abaixo e toque em Salvar, Senhor.';
   const msgs=hist.slice(-12).map(([q,x])=>({role:q==='eu'?'user':'assistant',content:x}));
   while(msgs.length&&msgs[0].role!=='user')msgs.shift();
+  if(!chave.startsWith('sk-ant-'))return gemini(chave,msgs);
   try{
     const r=await fetch('https://api.anthropic.com/v1/messages',{method:'POST',signal:AbortSignal.timeout(30000),
       headers:{'content-type':'application/json','x-api-key':chave,'anthropic-version':'2023-06-01','anthropic-dangerous-direct-browser-access':'true'},
