@@ -175,7 +175,15 @@ async function comando(original){
   const t=original.trim();if(!t)return;
   registrar('eu',t);
   const n=t.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-z0-9 ]/g,'').replace(/^(hey |ei )?jarvis */,'');
-  if(/^(lembre|lembra)(se)? que /.test(n)){mem.push(t.replace(/^.*?(lembre|lembra)(-se)? que /i,''));gravar('mem',mem);falar('Registrado, Senhor.')}
+  const APPS={whatsapp:'whatsapp://',youtube:'youtube://',spotify:'spotify://',instagram:'instagram://',mapas:'maps://',musica:'music://'};
+  const app=n.match(/^(abra|abre|abrir) (o |a )?(\w+)/)?.[3], vol=n.match(/^(aumenta|aumentar|aumente|abaixa|abaixar|abaixe|diminui|diminuir|diminua|coloca|coloque|bota)?\s?(o )?volume/);
+  if(/^(abra|abre|abrir)\b.*\b(iron|hud)\b/.test(n)){falar('Abrindo Iron HUD, Senhor.');location.href='shortcuts://run-shortcut?name='+encodeURIComponent('Iron HUD')}
+  else if(APPS[app]){falar('Abrindo '+app+', Senhor.');location.href=APPS[app]}
+  else if(vol){
+    const v=Math.min(100,+(n.match(/\d+/)?.[0]??(/^(abaix|dimin)/.test(n)?30:/maximo/.test(n)?100:70)));
+    falar('Volume em '+v+' por cento, Senhor.');location.href='shortcuts://run-shortcut?name=Volume&input=text&text='+v;
+  }
+  else if(/^(lembre|lembra)(se)? que /.test(n)){mem.push(t.replace(/^.*?(lembre|lembra)(-se)? que /i,''));gravar('mem',mem);falar('Registrado, Senhor.')}
   else if(n.includes('acorda crianca')){
     const c=await clima(),h=new Date().getHours();
     const s=h<5?'Boa madrugada':h<12?'Bom dia':h<18?'Boa tarde':'Boa noite';
