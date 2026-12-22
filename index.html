@@ -94,7 +94,8 @@ async function vozesIA(){
   try{
     const r=await fetch('https://api.elevenlabs.io/v1/voices',{headers:{'xi-api-key':k}});
     if(!r.ok)throw r.status;
-    for(const x of (await r.json()).voices.filter(x=>x.category==='premade'))$('voz').add(new Option('★ '+x.name,'el:'+x.voice_id));
+    const OJ='6WwXjDDEMyNmFG95zycZ';$('voz').add(new Option('★ Eldrin (voz do OpenJarvis)','el:'+OJ));
+    for(const x of (await r.json()).voices.filter(x=>x.category==='premade'&&x.voice_id!==OJ))$('voz').add(new Option('★ '+x.name,'el:'+x.voice_id));
     const s=ler('voz','');if(s.startsWith('el:'))$('voz').value=s;
   }catch{mostrar('jarvis','Não consegui carregar as vozes da ElevenLabs. Confira a chave.')}
 }
