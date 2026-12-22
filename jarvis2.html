@@ -1,0 +1,204 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<meta name="apple-mobile-web-app-title" content="MARK IV">
+<title>J.A.R.V.I.S. MARK IV</title>
+<style>
+:root{--azul:#38d5ff;--ouro:#ffc44d;--verm:#ff3b4e}
+*{box-sizing:border-box}
+body{margin:0;background:#000;color:#dff6ff;font:16px system-ui;text-align:center;padding:calc(env(safe-area-inset-top) + 12px) 14px calc(env(safe-area-inset-bottom) + 14px)}
+h1{font-size:18px;font-weight:300;letter-spacing:.3em;color:var(--azul)}
+#nucleo{width:190px;height:190px;margin:14px auto;border-radius:50%;border:2px dashed var(--azul);display:grid;place-items:center;animation:gira 18s linear infinite;cursor:pointer}
+#nucleo div{width:120px;height:120px;border-radius:50%;border:6px double var(--ouro);background:radial-gradient(circle,#fff,var(--azul) 30%,#000 70%);box-shadow:0 0 40px var(--azul)}
+.ouvindo div{border-color:var(--verm)!important}
+@keyframes gira{to{transform:rotate(360deg)}}
+#ondas{height:34px;display:flex;gap:4px;justify-content:center;align-items:center}
+#ondas i{width:4px;height:4px;background:var(--azul)}
+.falando i{animation:onda .5s ease-in-out infinite alternate}
+.falando i:nth-child(2n){animation-delay:.2s}.falando i:nth-child(3n){animation-delay:.35s}
+@keyframes onda{to{height:32px}}
+#log{height:200px;overflow:auto;text-align:left;border:1px solid #155a70;padding:8px}
+#log p{margin:0 0 8px}.eu{color:var(--ouro)}
+.linha{display:flex;gap:6px;margin:10px 0}
+input,select,button{font:16px system-ui;background:#000;color:#fff;border:1px solid var(--azul);border-radius:6px;padding:10px}
+input,select{flex:1;min-width:0;width:100%}
+#diag{font-size:13px;color:#8cc;text-align:left;white-space:pre-line}
+@media(prefers-reduced-motion:reduce){*{animation:none!important}}
+body{background:linear-gradient(#38d5ff0d 1px,transparent 1px) 0 0/100% 28px,linear-gradient(90deg,#38d5ff0d 1px,transparent 1px) 0 0/28px 100%,#02070b;max-width:520px;margin:auto}
+.grade{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:8px 0;text-align:left}
+.painel{border:1px solid #155a70;border-radius:4px 14px;padding:8px 10px;background:#06151dcc;box-shadow:inset 0 0 18px #38d5ff1a;min-width:0}
+.painel small{display:block;color:var(--azul);letter-spacing:.18em;font-size:10px}
+.painel b{font-size:22px;font-weight:300}.painel span{display:block;font-size:12px;color:#8cc}
+#nucleo{position:relative}
+#nucleo::before,#nucleo::after{content:"";position:absolute;border-radius:50%;inset:12px;border:3px solid transparent;border-top-color:var(--azul);border-bottom-color:var(--azul);animation:gira 4s linear infinite reverse}
+#nucleo::after{inset:24px;border-width:1px;border-left-color:var(--ouro);border-top-color:transparent;border-bottom-color:transparent;animation-duration:2.5s}
+.atalhos{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}.atalhos button{font-size:12px;padding:9px 2px}
+#log{background:#000a}
+</style>
+</head>
+<body>
+<h1>J.A.R.V.I.S. MARK IV</h1>
+<div class="grade">
+<div class="painel"><small>HORA LOCAL</small><b id="relogio">--:--</b><span id="data"></span></div>
+<div class="painel"><small>CLIMA</small><b id="graus">--°</b><span id="chuva">toque em Clima</span></div>
+</div>
+<div id="nucleo" role="button" aria-label="Falar"><div></div></div>
+<div id="ondas"></div>
+<div class="atalhos"><button data-c="acorda criança papai chegou">Iniciar</button><button data-c="que horas são">Hora</button><button data-c="clima">Clima</button><button data-c="o que você lembra">Memória</button></div>
+<div class="grade">
+<div class="painel"><small>SISTEMA</small><span id="sis"></span></div>
+<div class="painel"><small>LEMBRETES</small><span id="lembretes"></span></div>
+</div>
+<div id="log" aria-live="polite"></div>
+<div class="linha"><input id="txt" placeholder="Digite ou dite um comando"><button id="ok">Enviar</button></div>
+<div class="linha"><select id="voz" aria-label="Voz"></select></div>
+<div class="linha"><input id="chave" type="password" placeholder="Chave da API Anthropic" autocomplete="off"><button id="salvar">Salvar</button></div>
+<div class="linha"><input id="chaveVoz" type="password" placeholder="Chave ElevenLabs (opcional)" autocomplete="off"><button id="salvarVoz">Salvar</button></div>
+<div id="diag"></div>
+<script>
+const $=id=>document.getElementById(id);
+const ler=(k,p)=>{try{return JSON.parse(localStorage.getItem(k))??p}catch{return p}};
+const gravar=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch{}};
+let hist=ler('hist',[]),mem=ler('mem',[]),ultimoClima='não consultado';
+$('ondas').innerHTML='<i></i>'.repeat(20);
+
+function mostrar(quem,t){const p=document.createElement('p');p.className=quem;p.textContent=(quem==='eu'?'Senhor: ':'JARVIS: ')+t;$('log').append(p);$('log').scrollTop=1e9}
+function registrar(quem,t){mostrar(quem,t);hist.push([quem,t]);hist=hist.slice(-100);gravar('hist',hist)}
+
+function vozes(){
+  const v=speechSynthesis.getVoices().filter(v=>/^(pt|en-GB)/.test(v.lang));
+  $('voz').innerHTML='';
+  v.forEach(x=>$('voz').add(new Option(x.name+' ('+x.lang+')',x.name)));
+  const salva=ler('voz',(v.find(x=>x.lang==='pt-BR')||{}).name);
+  if(v.some(x=>x.name===salva))$('voz').value=salva;
+  vozesIA();
+}
+let ctx,fonte;
+async function vozesIA(){
+  const k=ler('chaveVoz','');if(!k)return;
+  try{
+    const r=await fetch('https://api.elevenlabs.io/v1/voices',{headers:{'xi-api-key':k}});
+    if(!r.ok)throw r.status;
+    for(const x of (await r.json()).voices.filter(x=>x.category==='premade'))$('voz').add(new Option('★ '+x.name,'el:'+x.voice_id));
+    const s=ler('voz','');if(s.startsWith('el:'))$('voz').value=s;
+  }catch{mostrar('jarvis','Não consegui carregar as vozes da ElevenLabs. Confira a chave.')}
+}
+async function falarIA(t,id){
+  try{
+    const r=await fetch('https://api.elevenlabs.io/v1/text-to-speech/'+id,{method:'POST',headers:{'content-type':'application/json','xi-api-key':ler('chaveVoz','')},body:JSON.stringify({text:t,model_id:'eleven_multilingual_v2'})});
+    if(!r.ok)throw r.status;
+    const audio=await ctx.decodeAudioData(await r.arrayBuffer());
+    fonte?.stop();fonte=ctx.createBufferSource();fonte.buffer=audio;fonte.connect(ctx.destination);
+    fonte.onended=()=>$('ondas').className='';
+    $('ondas').className='falando';fonte.start();
+  }catch{mostrar('jarvis','A voz da ElevenLabs falhou. Escolha outra voz na lista.')}
+}
+function falar(t){
+  registrar('jarvis',t);
+  if($('voz').value.startsWith('el:'))return falarIA(t,$('voz').value.slice(3));
+  if(!window.speechSynthesis)return;
+  speechSynthesis.cancel();
+  const u=new SpeechSynthesisUtterance(t);
+  u.lang='pt-BR';u.pitch=0.8;u.rate=0.92;
+  const v=speechSynthesis.getVoices().find(x=>x.name===$('voz').value);
+  if(v){u.voice=v;u.lang=v.lang}
+  u.onstart=()=>$('ondas').className='falando';
+  u.onend=u.onerror=()=>$('ondas').className='';
+  speechSynthesis.speak(u);
+}
+const hora=()=>new Date().toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'});
+
+function clima(){
+  return new Promise(res=>{
+    const falha=m=>{ultimoClima='indisponível';diag();res('Não consegui obter o clima: '+m+'.')};
+    if(!navigator.geolocation)return falha('localização não suportada');
+    navigator.geolocation.getCurrentPosition(async p=>{
+      try{
+        const r=await fetch(`https://api.open-meteo.com/v1/forecast?latitude=${p.coords.latitude}&longitude=${p.coords.longitude}&current=temperature_2m,apparent_temperature&daily=precipitation_probability_max&timezone=auto&forecast_days=1`);
+        if(!r.ok)throw 0;
+        const d=await r.json();
+        ultimoClima='atualizado às '+hora();$('graus').textContent=Math.round(d.current.temperature_2m)+'°';$('chuva').textContent='chuva '+d.daily.precipitation_probability_max[0]+'%';diag();
+        res(`Temperatura de ${Math.round(d.current.temperature_2m)} graus, sensação de ${Math.round(d.current.apparent_temperature)}. Chance máxima de chuva hoje: ${d.daily.precipitation_probability_max[0]} por cento.`);
+      }catch{falha('falha de conexão')}
+    },()=>falha('localização não autorizada'),{timeout:10000});
+  });
+}
+
+async function pensar(){
+  const chave=ler('chave','');
+  if(!chave)return 'Para conversar, cole sua chave da API no campo abaixo e toque em Salvar, Senhor.';
+  const msgs=hist.slice(-12).map(([q,x])=>({role:q==='eu'?'user':'assistant',content:x}));
+  while(msgs.length&&msgs[0].role!=='user')msgs.shift();
+  try{
+    const r=await fetch('https://api.anthropic.com/v1/messages',{method:'POST',signal:AbortSignal.timeout(30000),
+      headers:{'content-type':'application/json','x-api-key':chave,'anthropic-version':'2023-06-01','anthropic-dangerous-direct-browser-access':'true'},
+      body:JSON.stringify({model:'claude-haiku-5-5',max_tokens:1000,
+        system:`Você é JARVIS, assistente pessoal. Responda em português do Brasil, em no máximo 3 frases, sem formatação, chamando o usuário de Senhor. Agora: ${new Date().toLocaleString('pt-BR')}. Lembretes salvos: ${mem.join('; ')||'nenhum'}.`,
+        messages:msgs})});
+    if(r.status===401)return 'A chave da API foi recusada, Senhor.';
+    if(!r.ok)return 'A API respondeu com o erro '+r.status+', Senhor.';
+    const d=await r.json();
+    return d.content.filter(c=>c.type==='text').map(c=>c.text).join(' ')||'Não obtive resposta, Senhor.';
+  }catch{return 'Não consegui me conectar, Senhor.'}
+}
+
+// iOS só libera a voz depois de um toque
+const liberarVoz=()=>(ctx??=new (window.AudioContext||window.webkitAudioContext)(),ctx.resume(),fonte?.stop(),0)||window.speechSynthesis?.speak(new SpeechSynthesisUtterance(''));
+
+async function comando(original){
+  const t=original.trim();if(!t)return;
+  registrar('eu',t);
+  const n=t.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-z0-9 ]/g,'').replace(/^(hey |ei )?jarvis */,'');
+  if(/^(lembre|lembra)(se)? que /.test(n)){mem.push(t.replace(/^.*?(lembre|lembra)(-se)? que /i,''));gravar('mem',mem);falar('Registrado, Senhor.')}
+  else if(n.includes('acorda crianca')){
+    const c=await clima(),h=new Date().getHours();
+    const s=h<5?'Boa madrugada':h<12?'Bom dia':h<18?'Boa tarde':'Boa noite';
+    falar(`${s}, Senhor. Sistemas da MARK IV inicializados. Reatores: prontos e funcionando. Suporte à vida: ativado. Núcleo: estável. MARK IV pronta e funcionando. São ${hora()}. ${c} Aguardando instruções, Senhor.`);
+  }else if(/^(que horas|que hora|horas|me diga as horas)/.test(n))falar(`São ${hora()}, Senhor.`);
+  else if(/^((qual|como)( e| esta| ta)?( o| a)? )?(clima|previsao( do tempo)?|temperatura|tempo)( hoje| agora| aqui)?$/.test(n))falar(await clima());
+  else if(n.includes('o que voce lembra'))falar(mem.length?'Tenho registrado: '+mem.join('; '):'Ainda nada, Senhor. Um começo bastante discreto.');
+  else if(n.includes('apagar memoria')){mem=[];hist=[];gravar('mem',mem);gravar('hist',hist);$('log').innerHTML='';falar('Memória e histórico apagados, Senhor.')}
+  else falar(await pensar());
+  diag();
+}
+
+const Rec=window.SpeechRecognition||window.webkitSpeechRecognition;
+$('nucleo').onclick=()=>{
+  liberarVoz();
+  if(!Rec)return falar('Reconhecimento indisponível aqui. Use o microfone do teclado, Senhor.');
+  speechSynthesis?.cancel();
+  const r=new Rec();r.lang='pt-BR';
+  r.onstart=()=>$('nucleo').classList.add('ouvindo');
+  r.onend=()=>$('nucleo').classList.remove('ouvindo');
+  r.onresult=e=>comando(e.results[0][0].transcript);
+  r.onerror=e=>mostrar('jarvis','Erro no microfone: '+e.error+'. Use o ditado do teclado.');
+  try{r.start()}catch(e){mostrar('jarvis','Não foi possível abrir o microfone.')}
+};
+function relogio(){const d=new Date();$('relogio').textContent=hora();$('data').textContent=d.toLocaleDateString('pt-BR',{weekday:'short',day:'numeric',month:'long'})}
+function diag(){
+  $('sis').textContent=`Rede: ${navigator.onLine?'online':'offline'} · IA: ${ler('chave','')?'ativa':'sem chave'}`;
+  $('lembretes').textContent=mem.length?mem.slice(-3).map(m=>'• '+m).join(' '):'nenhum';
+$('diag').textContent=`Conexão: ${navigator.onLine?'online':'offline'}
+Reconhecimento de voz: ${Rec?'presente (teste no núcleo)':'ausente'}
+Síntese de voz: ${window.speechSynthesis?'presente':'ausente'}
+Cérebro: ${ler('chave','')?'chave salva':'sem chave'}
+Clima: ${ultimoClima}
+Memórias: ${mem.length} | Mensagens: ${hist.length}`}
+const enviar=()=>{liberarVoz();comando($('txt').value);$('txt').value=''};
+$('ok').onclick=enviar;
+$('txt').onkeydown=e=>{if(e.key==='Enter')enviar()};
+$('salvar').onclick=()=>{const k=$('chave').value.trim();gravar('chave',k);$('chave').value='';mostrar('jarvis',k?'Chave salva neste aparelho.':'Chave removida.');diag()};
+document.querySelectorAll('[data-c]').forEach(b=>b.onclick=()=>{liberarVoz();comando(b.dataset.c)});
+$('salvarVoz').onclick=()=>{liberarVoz();gravar('chaveVoz',$('chaveVoz').value.trim());$('chaveVoz').value='';vozes();mostrar('jarvis','Configuração de voz salva.')};
+relogio();setInterval(relogio,1000);
+$('voz').onchange=()=>gravar('voz',$('voz').value);
+addEventListener('online',diag);addEventListener('offline',diag);
+if(window.speechSynthesis){vozes();speechSynthesis.onvoiceschanged=vozes}
+hist.forEach(([q,x])=>mostrar(q,x));diag();
+</script>
+</body>
+</html>
