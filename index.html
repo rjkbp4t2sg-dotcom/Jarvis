@@ -226,7 +226,9 @@ async function comando(original){
   const APPS={whatsapp:'whatsapp://',youtube:'youtube://',spotify:'spotify://',instagram:'instagram://',mapas:'maps://',musica:'music://'};
   const alvo=n.replace(/whats ?app|whats\b|\bzap\b/,'whatsapp').replace(/you ?tube/,'youtube');
   const app=/\b(abra|abre|abrir|abri)\b/.test(alvo)?Object.keys(APPS).find(k=>alvo.includes(k)):undefined, vol=n.match(/\b(aumenta|aumentar|aumente|abaixa|abaixar|abaixe|diminui|diminuir|diminua|coloca|coloque|bota)?\s?(o )?volume\b/);
-  if(/\b(fecha|fechar|feche) (o )?(navegador|browser)\b/.test(n)){$('web').hidden=true;falar('Navegador fechado, Senhor.')}
+  if(/\b(esconde|esconder|esconda|oculta|ocultar|oculte) (o |a )?(menu|barra)\b/.test(n)){barra(false);falar('Menu escondido, Senhor.')}
+  else if(/\b(mostra|mostrar|mostre|exibe|exibir|exiba) (o |a )?(menu|barra)\b/.test(n)){barra(true);falar('Menu na tela, Senhor.')}
+  else if(/\b(fecha|fechar|feche) (o )?(navegador|browser)\b/.test(n)){$('web').hidden=true;falar('Navegador fechado, Senhor.')}
   else if(/^(pode )?(abra|abre|abrir) (o )?(navegador|browser)$|^(pesquise|pesquisa|pesquisar|busque|buscar) /.test(n)){
     fecharMapa();fecharHud();falar(await navegar(n.match(/^(?:pesquis\w+|busqu\w+|buscar) (?:por |sobre )?(.+)/)?.[1]));
   }
@@ -464,6 +466,19 @@ setInterval(()=>{
   const atual=!$('hud').hidden?'camera':!$('tela').hidden?'mapa':!$('web').hidden?'web':'inicio';
   document.querySelectorAll('#barra button').forEach(b=>b.classList.toggle('ativo',b.dataset.t===atual));
 },300);
+</script>
+<button id="alterna" aria-label="Mostrar ou esconder o menu"></button>
+<style>
+body.sembarra{--barra:env(safe-area-inset-bottom)}body.sembarra #barra{display:none}
+#alterna{position:fixed;left:0;top:58%;z-index:70;width:30px;height:52px;padding:0;border-radius:0 12px 12px 0;background:#06151dcc;border-left:0;font-size:16px}
+</style>
+<script>
+function barra(ver){
+  document.body.classList.toggle('sembarra',!ver);$('alterna').textContent=ver?'▾':'☰';gravar('barra',ver);
+  setTimeout(()=>mapa?.invalidateSize(),50);
+}
+$('alterna').onclick=()=>barra(document.body.classList.contains('sembarra'));
+barra(ler('barra',true));
 </script>
 </body>
 </html>
