@@ -226,7 +226,9 @@ async function comando(original){
   const APPS={whatsapp:'whatsapp://',youtube:'youtube://',spotify:'spotify://',instagram:'instagram://',mapas:'maps://',musica:'music://'};
   const alvo=n.replace(/whats ?app|whats\b|\bzap\b/,'whatsapp').replace(/you ?tube/,'youtube');
   const app=/\b(abra|abre|abrir|abri)\b/.test(alvo)?Object.keys(APPS).find(k=>alvo.includes(k)):undefined, vol=n.match(/\b(aumenta|aumentar|aumente|abaixa|abaixar|abaixe|diminui|diminuir|diminua|coloca|coloque|bota)?\s?(o )?volume\b/);
-  if(/\b(desliga|desligar|desligue|fecha|fechar|feche) (a )?camera/.test(n)){fecharHud();falar('Câmera desligada, Senhor.')}
+  if(/\b(fecha|fechar|feche) (o )?mapa\b/.test(n)){fecharMapa();falar('Mapa fechado, Senhor.')}
+  else if(/\bmapa\b/.test(n)&&!/^(lembr|esquec|apag)/.test(n))falar(await abrirMapa(n.match(/(?:mapa (?:de|da|do|em) |(?:mostr\w+|procur\w+) (?:o |a )?(?=.+ no mapa))(.+?)(?: no mapa)?$/)?.[1]));
+  else if(/\b(desliga|desligar|desligue|fecha|fechar|feche) (a )?camera/.test(n)){fecharHud();falar('Câmera desligada, Senhor.')}
   else if(/\b(liga|ligar|ligue|abre|abrir|abra|ativa|ativar|ative) (a )?camera/.test(n))falar(await abrirHud());
   else if(/o que (voce )?(esta |ta )?(ve\b|vendo|enxerga)|olh[ae] (isso|isto|pra mim|para mim|aqui)|use a camera/.test(n))falar(await olhar(t));
   else if(/\b(abra|abre|abrir|abri)\b.*\b(iron|hud)\b/.test(n)){falar('Abrindo Iron HUD, Senhor.');location.href='shortcuts://run-shortcut?name='+encodeURIComponent('Iron HUD')}
@@ -341,6 +343,48 @@ $('hs').onclick=async()=>{
 };
 $('hm').onclick=()=>$('nucleo').click();
 $('hc').onclick=fecharHud;
+</script>
+<div id="tela" hidden><div id="mapa"></div><p id="fala"></p><button id="xm">✕</button><button id="orbe">JARVIS</button></div>
+<style>
+#tela{position:fixed;inset:0;z-index:40;background:#050b14}#tela[hidden]{display:none}
+#mapa{position:absolute;inset:0;background:#050b14}
+#mapa .leaflet-tile-pane{filter:invert(1) hue-rotate(190deg) brightness(.8) contrast(1.15)}
+#tela .leaflet-control-attribution{background:#000a;color:#89a;font-size:9px;margin-bottom:env(safe-area-inset-bottom);float:left}
+#orbe{position:absolute;right:16px;bottom:calc(env(safe-area-inset-bottom) + 24px);z-index:1000;width:104px;height:104px;border-radius:50%;background:#050b14dd;color:#fff;letter-spacing:.2em;font-size:13px;border:2px solid #bdf;box-shadow:0 0 30px #2a8cff,inset 0 0 18px #2a8cff;padding:0}
+#orbe::after{content:"";position:absolute;inset:-11px;border-radius:50%;border:2px dashed #6bf;animation:gira 10s linear infinite}
+#orbe.on{border-color:#f45;box-shadow:0 0 30px #f45}
+#xm{position:absolute;top:calc(env(safe-area-inset-top) + 10px);right:12px;z-index:1000;background:#050b14cc;width:42px;height:42px;border-radius:50%;padding:0}
+#fala{position:absolute;left:12px;right:142px;bottom:calc(env(safe-area-inset-bottom) + 34px);z-index:1000;max-height:22vh;overflow:auto;text-align:left;font-size:14px;text-shadow:0 0 4px #000,0 0 8px #000;margin:0}
+</style>
+<script>
+let mapa,mapaTimer;
+const baixar=(tag,attr)=>new Promise((ok,erro)=>{const e=Object.assign(document.createElement(tag),attr,{onload:ok,onerror:()=>{e.remove();erro()}});document.head.append(e)});
+async function abrirMapa(lugar){
+  try{
+    if(!window.L){
+      const base='https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/';
+      await baixar('link',{rel:'stylesheet',href:base+'leaflet.min.css'});
+      await baixar('script',{src:base+'leaflet.min.js'});
+    }
+    $('tela').hidden=false;
+    if(!mapa){
+      mapa=L.map('mapa',{zoomControl:false,worldCopyJump:true}).setView([10,-30],2);
+      L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'© OpenStreetMap'}).addTo(mapa);
+    }
+    mapa.invalidateSize();
+    clearInterval(mapaTimer);
+    mapaTimer=setInterval(()=>{const u=hist.at(-1);$('fala').textContent=u&&u[0]!=='eu'?u[1]:'';$('orbe').className=$('nucleo').classList.contains('ouvindo')?'on':''},500);
+    if(!lugar||/^(o )?mundo$/.test(lugar)){mapa.setView([10,-30],2);return 'Mapa na tela, Senhor.'}
+    const r=await fetch('https://geocoding-api.open-meteo.com/v1/search?count=1&language=pt&name='+encodeURIComponent(lugar));
+    const p=(await r.json()).results?.[0];
+    if(!p)return 'Não encontrei esse lugar, Senhor.';
+    mapa.flyTo([p.latitude,p.longitude],10);
+    return 'Mostrando '+p.name+', Senhor.';
+  }catch{return 'Não consegui carregar o mapa, Senhor.'}
+}
+function fecharMapa(){$('tela').hidden=true;clearInterval(mapaTimer)}
+$('orbe').onclick=()=>$('nucleo').click();
+$('xm').onclick=fecharMapa;
 </script>
 </body>
 </html>
