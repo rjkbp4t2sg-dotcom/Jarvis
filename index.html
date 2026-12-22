@@ -167,20 +167,10 @@ async function gemini(chave,msgs){
     return d.candidates?.[0]?.content?.parts?.filter(p=>!p.thought).map(p=>p.text||'').join('')||'Não obtive resposta, Senhor.';
   }catch{return 'Não consegui me conectar, Senhor.'}
 }
-async function olhar(pergunta){
-  const chave=ler('chave','');
-  if(!chave||chave.startsWith('sk-ant-'))return 'Para enxergar, preciso da chave do Gemini, Senhor.';
-  let cam,v;
-  try{cam=await navigator.mediaDevices.getUserMedia({video:{facingMode:'user'}})}
-  catch{return 'Não tive permissão para usar a câmera, Senhor.'}
+async function analisar(v,pergunta,chave){
   try{
-    v=document.createElement('video');v.muted=true;v.playsInline=true;v.srcObject=cam;
-    v.style.cssText='position:fixed;left:8px;bottom:8px;width:110px;border:1px solid var(--azul);border-radius:12px;transform:scaleX(-1);z-index:20';
-    document.body.append(v);await v.play();
-    await new Promise(r=>setTimeout(r,1500));
     const c=document.createElement('canvas');c.width=640;c.height=Math.round(640*v.videoHeight/v.videoWidth);
     c.getContext('2d').drawImage(v,0,0,c.width,c.height);
-    cam.getTracks().forEach(t=>t.stop());
     const r=await fetch('https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent',{method:'POST',signal:AbortSignal.timeout(30000),
       headers:{'content-type':'application/json','x-goog-api-key':chave},
       body:JSON.stringify({system_instruction:{parts:[{text:'Você é JARVIS. Descreva o que vê na foto em português do Brasil, em no máximo 3 frases, sem formatação, chamando o usuário de Senhor. Não identifique pessoas pelo rosto.'}]},
@@ -189,6 +179,21 @@ async function olhar(pergunta){
     if(!r.ok)return 'O Gemini respondeu com o erro '+r.status+', Senhor.';
     const d=await r.json();
     return d.candidates?.[0]?.content?.parts?.filter(p=>!p.thought).map(p=>p.text||'').join('')||'Não consegui entender a imagem, Senhor.';
+  }catch{return 'Não consegui analisar a imagem, Senhor.'}
+}
+async function olhar(pergunta){
+  const chave=ler('chave','');
+  if(!chave||chave.startsWith('sk-ant-'))return 'Para enxergar, preciso da chave do Gemini, Senhor.';
+  if(hudCam)return analisar($('hv'),pergunta,chave);
+  let cam,v;
+  try{cam=await navigator.mediaDevices.getUserMedia({video:{facingMode:'user'}})}
+  catch{return 'Não tive permissão para usar a câmera, Senhor.'}
+  try{
+    v=document.createElement('video');v.muted=true;v.playsInline=true;v.srcObject=cam;
+    v.style.cssText='position:fixed;left:8px;bottom:8px;width:110px;border:1px solid var(--azul);border-radius:12px;transform:scaleX(-1);z-index:20';
+    document.body.append(v);await v.play();
+    await new Promise(r=>setTimeout(r,1500));
+    return await analisar(v,pergunta,chave);
   }catch{return 'Não consegui analisar a imagem, Senhor.'}
   finally{cam.getTracks().forEach(t=>t.stop());v?.remove()}
 }
@@ -221,7 +226,9 @@ async function comando(original){
   const APPS={whatsapp:'whatsapp://',youtube:'youtube://',spotify:'spotify://',instagram:'instagram://',mapas:'maps://',musica:'music://'};
   const alvo=n.replace(/whats ?app|whats\b|\bzap\b/,'whatsapp').replace(/you ?tube/,'youtube');
   const app=/\b(abra|abre|abrir|abri)\b/.test(alvo)?Object.keys(APPS).find(k=>alvo.includes(k)):undefined, vol=n.match(/\b(aumenta|aumentar|aumente|abaixa|abaixar|abaixe|diminui|diminuir|diminua|coloca|coloque|bota)?\s?(o )?volume\b/);
-  if(/o que (voce )?(esta |ta )?(ve\b|vendo|enxerga)|olh[ae] (isso|isto|pra mim|para mim|aqui)|use a camera/.test(n))falar(await olhar(t));
+  if(/\b(desliga|desligar|desligue|fecha|fechar|feche) (a )?camera/.test(n)){fecharHud();falar('Câmera desligada, Senhor.')}
+  else if(/\b(liga|ligar|ligue|abre|abrir|abra|ativa|ativar|ative) (a )?camera/.test(n))falar(await abrirHud());
+  else if(/o que (voce )?(esta |ta )?(ve\b|vendo|enxerga)|olh[ae] (isso|isto|pra mim|para mim|aqui)|use a camera/.test(n))falar(await olhar(t));
   else if(/\b(abra|abre|abrir|abri)\b.*\b(iron|hud)\b/.test(n)){falar('Abrindo Iron HUD, Senhor.');location.href='shortcuts://run-shortcut?name='+encodeURIComponent('Iron HUD')}
   else if(APPS[app]){falar('Abrindo '+app+', Senhor.');location.href=APPS[app]}
   else if(vol){
@@ -285,6 +292,55 @@ $('voz').onchange=()=>gravar('voz',$('voz').value);
 addEventListener('online',diag);addEventListener('offline',diag);
 if(window.speechSynthesis){vozes();speechSynthesis.onvoiceschanged=vozes}
 hist.forEach(([q,x])=>mostrar(q,x));diag();
+</script>
+<div id="hud" hidden>
+<video id="hv" muted playsinline></video><i class="trama"></i>
+<div class="dados" style="left:12px"><b>AMBIENTE</b><p>RUMO <span id="hr">--</span></p><p>INCLINAÇÃO <span id="hi">--</span></p><p>FORÇA G <span id="hg">--</span></p></div>
+<div class="dados" style="right:12px"><b>SISTEMA</b><p>HORA <span id="hh"></span></p><p>REDE <span id="hn"></span></p><p>FPS <span id="hf">--</span></p></div>
+<svg class="mira" viewBox="-60 -60 120 120"><circle r="52" stroke-dasharray="60 22"/><circle class="b" r="40" stroke-dasharray="2 8"/><circle r="24" stroke-dasharray="25 13"/><path d="M-8 0H8M0-8V8"/></svg>
+<div class="barras"><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+<p id="legenda"></p>
+<div class="botoes"><button id="hs">SENSORES</button><button id="hm">🎙️</button><button id="hc">📷</button></div>
+</div>
+<style>
+#hud{position:fixed;inset:0;z-index:50;background:#000;color:#aef;font:11px ui-monospace,monospace;letter-spacing:.1em}#hud[hidden]{display:none}
+#hv,.trama{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.trama{background:repeating-linear-gradient(#0000 0 3px,#38d5ff14 3px 4px);animation:desce 1s linear infinite}@keyframes desce{to{background-position:0 40px}}
+.dados{position:absolute;top:calc(env(safe-area-inset-top) + 12px);width:42%;text-shadow:0 0 4px #000;text-align:left}.dados p{display:flex;justify-content:space-between;margin:6px 0}
+.mira{position:absolute;left:50%;top:45%;width:170px;margin:-85px;fill:none;stroke:#8ef;stroke-width:1.5}
+.mira circle{animation:gira 12s linear infinite}.mira .b{animation:gira 7s linear infinite reverse}
+.barras{position:absolute;left:14px;bottom:110px;display:flex;gap:4px;align-items:end;height:36px}.barras i{width:4px;background:#aef;animation:sobe .9s ease-in-out infinite alternate}
+.barras i:nth-child(odd){animation-duration:.6s}.barras i:nth-child(3n){animation-delay:-.4s}@keyframes sobe{from{height:6px}to{height:36px}}
+#legenda{position:absolute;left:12px;right:12px;bottom:165px;max-height:22vh;overflow:auto;font:14px system-ui;letter-spacing:0;text-shadow:0 0 4px #000,0 0 8px #000}
+.botoes{position:absolute;left:0;right:0;bottom:calc(env(safe-area-inset-bottom) + 24px);display:flex;justify-content:center;gap:18px;align-items:center}
+.botoes button{min-width:62px;height:62px;border-radius:40px;background:#0008;border:1px solid #aef;color:#aef;font-size:20px}#hs{font-size:10px;padding:0 10px}#hm.on{border-color:#f45;box-shadow:0 0 20px #f45}
+</style>
+<script>
+let hudCam,hudTimer,quadros=0;
+async function abrirHud(){
+  if(hudCam)return 'A câmera já está ligada, Senhor.';
+  try{
+    hudCam=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:'environment'}}});
+    $('hv').srcObject=hudCam;$('hud').hidden=false;await $('hv').play();
+  }catch{fecharHud();return 'Não consegui ligar a câmera, Senhor.'}
+  const conta=()=>{quadros++;if(hudCam)requestAnimationFrame(conta)};conta();
+  hudTimer=setInterval(()=>{
+    $('hh').textContent=new Date().toLocaleTimeString('pt-BR');$('hn').textContent=navigator.onLine?'ONLINE':'OFFLINE';
+    $('hf').textContent=quadros;quadros=0;
+    const u=hist.at(-1);$('legenda').textContent=u&&u[0]!=='eu'?u[1]:'';
+    $('hm').className=$('nucleo').classList.contains('ouvindo')?'on':'';
+  },1000);
+  return 'Câmera traseira ligada, Senhor.';
+}
+function fecharHud(){hudCam?.getTracks().forEach(t=>t.stop());hudCam=null;clearInterval(hudTimer);$('hud').hidden=true}
+function orienta(e){const r=e.webkitCompassHeading;if(r!=null)$('hr').textContent=Math.round(r)+'°';if(e.beta!=null)$('hi').textContent=Math.round(e.beta)+'°'}
+function movimento(e){const a=e.accelerationIncludingGravity;if(a?.x!=null)$('hg').textContent=(Math.hypot(a.x,a.y,a.z)/9.81).toFixed(2)}
+$('hs').onclick=async()=>{
+  try{await window.DeviceOrientationEvent?.requestPermission?.();await window.DeviceMotionEvent?.requestPermission?.()}catch{}
+  addEventListener('deviceorientation',orienta);addEventListener('devicemotion',movimento);
+};
+$('hm').onclick=()=>$('nucleo').click();
+$('hc').onclick=fecharHud;
 </script>
 </body>
 </html>
