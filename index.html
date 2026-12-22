@@ -226,7 +226,11 @@ async function comando(original){
   const APPS={whatsapp:'whatsapp://',youtube:'youtube://',spotify:'spotify://',instagram:'instagram://',mapas:'maps://',musica:'music://'};
   const alvo=n.replace(/whats ?app|whats\b|\bzap\b/,'whatsapp').replace(/you ?tube/,'youtube');
   const app=/\b(abra|abre|abrir|abri)\b/.test(alvo)?Object.keys(APPS).find(k=>alvo.includes(k)):undefined, vol=n.match(/\b(aumenta|aumentar|aumente|abaixa|abaixar|abaixe|diminui|diminuir|diminua|coloca|coloque|bota)?\s?(o )?volume\b/);
-  if(/\b(fecha|fechar|feche) (o )?mapa\b/.test(n)){fecharMapa();falar('Mapa fechado, Senhor.')}
+  if(/\b(fecha|fechar|feche) (o )?(navegador|browser)\b/.test(n)){$('web').hidden=true;falar('Navegador fechado, Senhor.')}
+  else if(/^(pode )?(abra|abre|abrir) (o )?(navegador|browser)$|^(pesquise|pesquisa|pesquisar|busque|buscar) /.test(n)){
+    fecharMapa();falar(await navegar(n.match(/^(?:pesquis\w+|busqu\w+|buscar) (?:por |sobre )?(.+)/)?.[1]));
+  }
+  else if(/\b(fecha|fechar|feche) (o )?mapa\b/.test(n)){fecharMapa();falar('Mapa fechado, Senhor.')}
   else if(/\bmapa\b/.test(n)&&!/^(lembr|esquec|apag)/.test(n))falar(await abrirMapa(n.match(/(?:mapa (?:de|da|do|em) |(?:mostr\w+|procur\w+) (?:o |a )?(?=.+ no mapa))(.+?)(?: no mapa)?$/)?.[1]));
   else if(/\b(desliga|desligar|desligue|fecha|fechar|feche) (a )?camera/.test(n)){fecharHud();falar('Câmera desligada, Senhor.')}
   else if(/\b(liga|ligar|ligue|abre|abrir|abra|ativa|ativar|ative) (a )?camera/.test(n))falar(await abrirHud());
@@ -385,6 +389,48 @@ async function abrirMapa(lugar){
 function fecharMapa(){$('tela').hidden=true;clearInterval(mapaTimer)}
 $('orbe').onclick=()=>$('nucleo').click();
 $('xm').onclick=fecharMapa;
+</script>
+<div id="web" hidden>
+<div class="linha"><input id="url" type="search" placeholder="Pesquisar ou digitar endereço"><button id="ir">Ir</button></div>
+<div id="res"></div><iframe id="quadro" sandbox="allow-scripts allow-same-origin allow-forms allow-popups" referrerpolicy="no-referrer" hidden></iframe>
+<div class="linha"><button id="safari">Abrir no Safari</button><button id="fw">JARVIS 🎙️</button><button id="xw">✕</button></div>
+</div>
+<style>
+#web{position:fixed;inset:0;z-index:45;background:#050b14;display:flex;flex-direction:column;gap:8px;padding:calc(env(safe-area-inset-top) + 8px) 8px calc(env(safe-area-inset-bottom) + 8px)}#web[hidden]{display:none}
+#web .linha{margin:0;display:flex;gap:8px}#web input{flex:1;min-width:0}#safari{flex:1}
+#res,#quadro{flex:1;min-height:0;width:100%;border:1px solid #155a70;border-radius:10px}#quadro{background:#fff}#quadro[hidden],#res[hidden]{display:none}
+#res{overflow:auto;text-align:left}#res button{display:block;width:100%;text-align:left;border:0;border-bottom:1px solid #155a70;border-radius:0;padding:12px}#res small{display:block;color:#8aa}
+</style>
+<script>
+let endereco='';
+function abrirSite(u){endereco=u;$('url').value=u;$('res').hidden=true;$('quadro').hidden=false;$('quadro').src=u}
+async function navegar(q){
+  $('web').hidden=false;
+  if(!q)return 'Navegador aberto, Senhor.';
+  if(/^(https?:\/\/)?[^\s]+\.[a-z]{2,}(\/\S*)?$/i.test(q)){
+    const u='https://'+q.replace(/^https?:\/\//i,'');
+    if(new URL(u).origin===location.origin)return 'Esse endereço é o meu próprio, Senhor.';
+    abrirSite(u);return 'Abrindo o site. Se ficar em branco, use o botão do Safari.';
+  }
+  $('url').value=q;endereco='https://www.google.com/search?q='+encodeURIComponent(q);
+  $('quadro').hidden=true;$('res').hidden=false;$('res').textContent='Pesquisando...';
+  try{
+    const r=await fetch('https://pt.wikipedia.org/w/api.php?action=query&list=search&format=json&origin=*&srsearch='+encodeURIComponent(q));
+    const itens=(await r.json()).query.search;
+    $('res').textContent=itens.length?'':'Nada na Wikipédia. Use o botão do Safari para pesquisar no Google.';
+    for(const i of itens){
+      const b=document.createElement('button'),p=document.createElement('small');
+      b.textContent=i.title;p.textContent=new DOMParser().parseFromString(i.snippet,'text/html').body.textContent+'...';
+      b.append(p);b.onclick=()=>abrirSite('https://pt.m.wikipedia.org/wiki/'+encodeURIComponent(i.title.replaceAll(' ','_')));$('res').append(b);
+    }
+    return 'Aqui estão os resultados, Senhor.';
+  }catch{$('res').textContent='';return 'Não consegui pesquisar, Senhor.'}
+}
+$('ir').onclick=async()=>{liberarVoz();const q=$('url').value.trim();if(q)await navegar(q)};
+$('url').onkeydown=e=>{if(e.key==='Enter')$('ir').click()};
+$('safari').onclick=()=>window.open(endereco||'https://www.google.com','_blank','noopener');
+$('fw').onclick=()=>$('nucleo').click();
+$('xw').onclick=()=>$('web').hidden=true;
 </script>
 </body>
 </html>
