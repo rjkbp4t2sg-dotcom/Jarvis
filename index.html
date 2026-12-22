@@ -62,7 +62,7 @@ function falar(t){
   if(!window.speechSynthesis)return;
   speechSynthesis.cancel();
   const u=new SpeechSynthesisUtterance(t);
-  u.lang='pt-BR';
+  u.lang='pt-BR';u.pitch=0.8;u.rate=0.92;
   const v=speechSynthesis.getVoices().find(x=>x.name===$('voz').value);
   if(v){u.voice=v;u.lang=v.lang}
   u.onstart=()=>$('ondas').className='falando';
