@@ -240,6 +240,10 @@ async function comando(original){
   else if(/\bmapa\b/.test(n)&&!/^(lembr|esquec|apag)/.test(n))(fecharHud(),$('web').hidden=true,falar(await abrirMapa(n.match(/(?:mapa (?:de|da|do|em) |(?:mostr\w+|procur\w+) (?:o |a )?(?=.+ no mapa))(.+?)(?: no mapa)?$/)?.[1])));
   else if(/\b(desliga|desligar|desligue|fecha|fechar|feche) (a )?camera/.test(n)){fecharHud();falar('Câmera desligada, Senhor.')}
   else if(/\b(liga|ligar|ligue|abre|abrir|abra|ativa|ativar|ative) (a )?camera/.test(n)){fecharMapa();$('web').hidden=true;falar(await abrirHud())}
+  else if(/\banalis\w+|\b(e|foi) (feit[oa] (por|com|de) )?(ia|inteligencia artificial)\b|o que eu (estou|to) vendo/.test(n)){
+    const item=[...document.querySelectorAll('.solta img, .solta video')].pop();
+    falar(hudCam?await olhar(t):item?await analisarItem(item,t):'Coloque uma foto ou vídeo na tela, ou ligue a câmera, Senhor.');
+  }
   else if(/o que (voce )?(esta |ta )?(ve\b|vendo|enxerga)|olh[ae] (isso|isto|pra mim|para mim|aqui)|use a camera/.test(n))falar(await olhar(t));
   else if(/\b(abra|abre|abrir|abri)\b.*\b(iron|hud)\b/.test(n)){falar('Abrindo Iron HUD, Senhor.');location.href='shortcuts://run-shortcut?name='+encodeURIComponent('Iron HUD')}
   else if(APPS[app]){falar('Abrindo '+app+', Senhor.');location.href=APPS[app]}
@@ -604,7 +608,7 @@ function painel(ver){document.body.classList.toggle('sempainel',!ver);$('alterna
 $('alternaPainel').onclick=()=>painel(document.body.classList.contains('sempainel'));
 painel(ler('painel',true));
 </script>
-<button id="addVideo" aria-label="Adicionar vídeo">🎬</button><input id="arquivoVideo" type="file" accept="video/*" hidden>
+<button id="addVideo" aria-label="Adicionar vídeo">🎬</button><input id="arquivoVideo" type="file" accept="video/*,image/*" hidden>
 <style>#addVideo{position:fixed;left:0;top:calc(58% - 180px);z-index:35;width:30px;height:52px;padding:0;border-radius:0 12px 12px 0;background:#06151dcc;border-left:0;font-size:15px}
 .solta video{display:block;width:100%;min-height:90px;background:#000;object-fit:contain;border:1px solid var(--azul);border-radius:10px;box-shadow:0 0 18px #38d5ff66;-webkit-touch-callout:none}</style>
 <script>
@@ -636,7 +640,55 @@ function soltarVideo(arquivo){
   aplicar();document.body.append(c);v.src=url+'#t=0.001';v.load();v.play().catch(()=>{});
 }
 $('addVideo').onclick=()=>$('arquivoVideo').click();
-$('arquivoVideo').onchange=e=>{const f=e.target.files[0];if(f)soltarVideo(f);e.target.value=''};
+$('arquivoVideo').onchange=e=>{const f=e.target.files[0];if(f)f.type.startsWith('image/')?soltarFoto(f):soltarVideo(f);e.target.value=''};
+</script>
+<script>
+async function soltarFoto(f){
+  try{const m=await createImageBitmap(f),c=document.createElement('canvas'),k=Math.min(1,700/Math.max(m.width,m.height));
+    c.width=m.width*k;c.height=m.height*k;c.getContext('2d').drawImage(m,0,0,c.width,c.height);levar(c.toDataURL('image/jpeg',0.82));
+  }catch{mostrar('jarvis','Não consegui abrir essa foto, Senhor.')}
+}
+function quadro(el,w,h){
+  const c=document.createElement('canvas'),k=Math.min(1,768/Math.max(w,h));c.width=w*k;c.height=h*k;
+  c.getContext('2d').drawImage(el,0,0,c.width,c.height);
+  return {inline_data:{mime_type:'image/jpeg',data:c.toDataURL('image/jpeg',0.82).split(',')[1]}};
+}
+async function analisarItem(el,pergunta){
+  const chave=ler('chave','');
+  if(!chave||chave.startsWith('sk-ant-'))return 'Para analisar, preciso da chave do Gemini, Senhor.';
+  try{
+    const partes=[],video=el.tagName==='VIDEO';
+    if(video){
+      if(!el.videoWidth)return 'O vídeo ainda não carregou, Senhor.';
+      const antes=el.currentTime,tocando=!el.paused;el.pause();
+      for(const p of [0.15,0.5,0.85]){
+        await new Promise(ok=>{el.onseeked=ok;setTimeout(ok,1500);el.currentTime=(el.duration||1)*p});
+        partes.push(quadro(el,el.videoWidth,el.videoHeight));
+      }
+      el.onseeked=null;el.currentTime=antes;if(tocando)el.play().catch(()=>{});
+    }else{
+      const m=await createImageBitmap(await (await fetch(el.src)).blob());
+      partes.push(quadro(m,m.width,m.height));
+    }
+    const r=await fetch('https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent',{method:'POST',signal:AbortSignal.timeout(45000),
+      headers:{'content-type':'application/json','x-goog-api-key':chave},
+      body:JSON.stringify({system_instruction:{parts:[{text:'Você é JARVIS. Responda em português do Brasil, em no máximo 4 frases, sem formatação, chamando o usuário de Senhor. Descreva o conteúdo. Se perguntarem se foi feito por IA, cite os sinais visíveis e deixe claro que é uma estimativa que pode errar, não uma prova. Não identifique pessoas pelo rosto.'}]},
+        contents:[{role:'user',parts:[{text:pergunta+(video?' (três quadros de um vídeo, sem o áudio)':'')},...partes]}]})});
+    if(r.status===429)return 'O limite grátis do Gemini acabou por agora, Senhor.';
+    if(!r.ok)return 'O Gemini respondeu com o erro '+r.status+', Senhor.';
+    const d=await r.json();
+    return d.candidates?.[0]?.content?.parts?.filter(p=>!p.thought).map(p=>p.text||'').join('')||'Não consegui analisar, Senhor.';
+  }catch{return 'Não consegui analisar esse arquivo, Senhor.'}
+}
+function botaoAnalisar(c){
+  const barraItem=c.querySelector('div'),item=c.querySelector('img,video');
+  if(!barraItem||!item)return;
+  const b=document.createElement('button');b.textContent='🔍';
+  b.onclick=async()=>{liberarVoz();painel(true);mostrar('jarvis','Analisando, Senhor...');falar(await analisarItem(item,'Analise isto e diga se parece feito por IA.'))};
+  barraItem.prepend(b);
+}
+document.querySelectorAll('.solta').forEach(botaoAnalisar);
+new MutationObserver(m=>m.forEach(x=>x.addedNodes.forEach(c=>{if(c.classList?.contains('solta'))botaoAnalisar(c)}))).observe(document.body,{childList:true});
 </script>
 </body>
 </html>
