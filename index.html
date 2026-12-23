@@ -232,6 +232,8 @@ async function comando(original){
   else if(/\b(mostra|mostrar|mostre|exibe|exibir|exiba|ativa|ativar|ative) (o |a )?(hora|clima|relogio)\b/.test(n)){horaClima(true);falar('Hora e clima na tela, Senhor.')}
   else if(/\b(esconde|esconder|esconda|oculta|ocultar|oculte) (o |a )?(menu|barra)\b/.test(n)){barra(false);falar('Menu escondido, Senhor.')}
   else if(/\b(mostra|mostrar|mostre|exibe|exibir|exiba) (o |a )?(menu|barra)\b/.test(n)){barra(true);falar('Menu na tela, Senhor.')}
+  else if(/\b(fecha|fechar|feche|desliga|desligar|desligue) (o )?(jornal|noticiario|tv)\b/.test(n)){fecharJornal();falar('Jornal fechado, Senhor.')}
+  else if(/\b(jornal|noticiario|bbc|sky news)\b|\bcnn\b/.test(n)&&!/^(lembr|esquec|apag|pesquis|busc)/.test(n))falar(abrirJornal(/sky/.test(n)?1:/cnn/.test(n)?2:0));
   else if(/\b(fecha|fechar|feche) (o )?(navegador|browser)\b/.test(n)){$('web').hidden=true;falar('Navegador fechado, Senhor.')}
   else if(/^(pode )?(abra|abre|abrir) (o )?(navegador|browser)$|^(pesquise|pesquisa|pesquisar|busque|buscar) /.test(n)){
     fecharMapa();fecharHud();falar(await navegar(n.match(/^(?:pesquis\w+|busqu\w+|buscar) (?:por |sobre )?(.+)/)?.[1]));
@@ -716,6 +718,29 @@ new MutationObserver(m=>m.forEach(x=>x.addedNodes.forEach(c=>{if(c.classList?.co
     return original(t);
   };
 }
+</script>
+<div id="jornal" hidden>
+<div id="canais"></div><iframe id="aovivo" allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowfullscreen referrerpolicy="strict-origin-when-cross-origin"></iframe>
+<p id="obs">Se o vídeo não aparecer, toque em "Abrir no YouTube".</p>
+<button id="noYoutube">Abrir no YouTube</button><button id="xj">✕ Fechar</button>
+</div>
+<style>
+#jornal{position:fixed;inset:0;bottom:var(--barra);z-index:46;background:#050b14;display:flex;flex-direction:column;justify-content:center;gap:10px;padding:calc(env(safe-area-inset-top) + 8px) 8px 8px}#jornal[hidden]{display:none}
+#canais{display:flex;gap:8px;justify-content:center}#aovivo{width:100%;aspect-ratio:16/9;border:1px solid var(--azul);border-radius:10px;background:#000}#obs{font-size:12px;color:#8aa;margin:0}
+</style>
+<script>
+const CANAIS=[['BBC News','UC16niRr50-MSBwiO3YDb3RA','BBCNews'],['Sky News','UCoMdktPbSTixAyNGwb-UYkQ','SkyNews'],['CNN Brasil','UCvdwhh_fDyWccR42-rReZLw','CNNbrasil']];
+let canal=0;
+function abrirJornal(i){
+  canal=i;fecharHud();fecharMapa();$('web').hidden=true;$('jornal').hidden=false;
+  $('aovivo').src='https://www.youtube.com/embed/live_stream?channel='+CANAIS[i][1]+'&autoplay=1&playsinline=1';
+  return 'Abrindo '+CANAIS[i][0]+', Senhor.';
+}
+function fecharJornal(){$('jornal').hidden=true;$('aovivo').removeAttribute('src')}
+CANAIS.forEach((c,i)=>{const b=document.createElement('button');b.textContent=c[0];b.onclick=()=>abrirJornal(i);$('canais').append(b)});
+$('noYoutube').onclick=()=>window.open('https://www.youtube.com/@'+CANAIS[canal][2]+'/live','_blank','noopener');
+$('xj').onclick=fecharJornal;
+$('barra').addEventListener('click',fecharJornal,true);
 </script>
 </body>
 </html>
