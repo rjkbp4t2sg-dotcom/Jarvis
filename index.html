@@ -690,5 +690,32 @@ function botaoAnalisar(c){
 document.querySelectorAll('.solta').forEach(botaoAnalisar);
 new MutationObserver(m=>m.forEach(x=>x.addedNodes.forEach(c=>{if(c.classList?.contains('solta'))botaoAnalisar(c)}))).observe(document.body,{childList:true});
 </script>
+<script>
+{
+  const ultimos={};
+  const avisar=(tipo,texto)=>{if(Date.now()-(ultimos[tipo]||0)<60000)return;ultimos[tipo]=Date.now();painel(true);falar('Atenção, Senhor. '+texto)};
+  addEventListener('offline',()=>avisar('rede','Perdemos a internet. Confira o Wi-Fi ou os dados móveis. Lembretes continuam funcionando.'));
+  addEventListener('online',()=>avisar('volta','A internet voltou.'));
+  const buscar=window.fetch.bind(window);
+  window.fetch=async(u,o)=>{
+    const r=await buscar(u,o);
+    if(/generativelanguage|api\.anthropic/.test(String(u))){
+      if([400,401,403].includes(r.status))avisar('chave','A chave da IA foi recusada. Se não foi você que a trocou, apague-a no site onde foi criada e gere outra.');
+      if(r.status===429)avisar('limite','O limite de uso da IA acabou. Espere um pouco. Se você quase não usou hoje, troque a chave, pois outra pessoa pode estar usando.');
+    }
+    return r;
+  };
+  const original=comando;
+  comando=async t=>{
+    const sensivel=/sk-[\w-]{15,}|AIza[\w-]{20,}|AQ\.[\w-]{20,}|ghp_\w{20,}|\b(?:\d[ -]?){13,16}\b|\b(minha |a )?senha (é|e|do|da)\b/i.test(t);
+    if(sensivel){
+      $('txt').value='';painel(true);
+      mostrar('jarvis','Atenção, Senhor: isso parece uma senha, chave ou número de cartão, e eu não enviei nem salvei. Se ele apareceu em algum lugar público, troque a senha ou bloqueie o cartão.');
+      return;
+    }
+    return original(t);
+  };
+}
+</script>
 </body>
 </html>
