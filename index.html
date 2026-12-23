@@ -604,5 +604,39 @@ function painel(ver){document.body.classList.toggle('sempainel',!ver);$('alterna
 $('alternaPainel').onclick=()=>painel(document.body.classList.contains('sempainel'));
 painel(ler('painel',true));
 </script>
+<button id="addVideo" aria-label="Adicionar vídeo">🎬</button><input id="arquivoVideo" type="file" accept="video/*" hidden>
+<style>#addVideo{position:fixed;left:0;top:calc(58% - 180px);z-index:35;width:30px;height:52px;padding:0;border-radius:0 12px 12px 0;background:#06151dcc;border-left:0;font-size:15px}
+.solta video{display:block;width:100%;min-height:90px;background:#000;object-fit:contain;border:1px solid var(--azul);border-radius:10px;box-shadow:0 0 18px #38d5ff66;-webkit-touch-callout:none}</style>
+<script>
+function soltarVideo(arquivo){
+  const c=document.createElement('div');c.className='solta';
+  const v=document.createElement('video');const url=URL.createObjectURL(arquivo);
+  for(const a of ['muted','loop','autoplay','playsinline','webkit-playsinline'])v.setAttribute(a,'');
+  v.muted=true;v.preload='auto';
+  v.onloadeddata=()=>v.play().catch(()=>{});
+  v.onerror=()=>mostrar('jarvis','Não consegui abrir esse vídeo, Senhor. Erro '+v.error?.code+'.');
+  const b=document.createElement('div'),som=document.createElement('button'),x=document.createElement('button');
+  som.textContent='🔇';x.textContent='✕';b.append(som,x);c.append(v,b);
+  const d={x:12,y:scrollY+90,w:Math.min(220,innerWidth-24)};
+  const aplicar=()=>{c.style.left=d.x+'px';c.style.top=d.y+'px';c.style.width=d.w+'px'};
+  som.onclick=()=>{v.muted=!v.muted;som.textContent=v.muted?'🔇':'🔊';v.play()};
+  x.onclick=()=>{URL.revokeObjectURL(url);c.remove()};
+  let p,andou;
+  v.onpointerdown=e=>{p={px:e.clientX,py:e.clientY,x:d.x,y:d.y};andou=false;v.setPointerCapture(e.pointerId)};
+  v.onpointermove=e=>{
+    if(!p)return;
+    if(pincando){p=null;return}
+    const dx=e.clientX-p.px,dy=e.clientY-p.py;
+    if(!andou&&Math.hypot(dx,dy)<10)return;
+    andou=true;d.x=Math.max(0,Math.min(innerWidth-60,p.x+dx));d.y=Math.max(0,p.y+dy);aplicar();
+  };
+  v.onpointerup=()=>{if(p&&!andou&&Date.now()-fimPinca>500)v.paused?v.play():v.pause();p=null};
+  v.onpointercancel=()=>p=null;
+  pinca(c,()=>d.w,n=>{d.w=Math.max(80,Math.min(innerWidth,n));aplicar()},()=>{});
+  aplicar();document.body.append(c);v.src=url+'#t=0.001';v.load();v.play().catch(()=>{});
+}
+$('addVideo').onclick=()=>$('arquivoVideo').click();
+$('arquivoVideo').onchange=e=>{const f=e.target.files[0];if(f)soltarVideo(f);e.target.value=''};
+</script>
 </body>
 </html>
