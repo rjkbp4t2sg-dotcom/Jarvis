@@ -226,7 +226,9 @@ async function comando(original){
   const APPS={whatsapp:'whatsapp://',youtube:'youtube://',spotify:'spotify://',instagram:'instagram://',mapas:'maps://',musica:'music://'};
   const alvo=n.replace(/whats ?app|whats\b|\bzap\b/,'whatsapp').replace(/you ?tube/,'youtube');
   const app=/\b(abra|abre|abrir|abri)\b/.test(alvo)?Object.keys(APPS).find(k=>alvo.includes(k)):undefined, vol=n.match(/\b(aumenta|aumentar|aumente|abaixa|abaixar|abaixe|diminui|diminuir|diminua|coloca|coloque|bota)?\s?(o )?volume\b/);
-  if(/\b(esconde|esconder|esconda|oculta|ocultar|oculte|desativa|desativar|desative) (o |a )?(hora|clima|relogio)\b/.test(n)){horaClima(false);falar('Hora e clima escondidos, Senhor.')}
+  if(/\b(esconde|esconder|esconda|oculta|ocultar|oculte) (o )?painel\b/.test(n)){painel(false);falar('Painel escondido, Senhor.')}
+  else if(/\b(mostra|mostrar|mostre|exibe|exibir|exiba) (o )?painel\b/.test(n)){painel(true);falar('Painel na tela, Senhor.')}
+  else if(/\b(esconde|esconder|esconda|oculta|ocultar|oculte|desativa|desativar|desative) (o |a )?(hora|clima|relogio)\b/.test(n)){horaClima(false);falar('Hora e clima escondidos, Senhor.')}
   else if(/\b(mostra|mostrar|mostre|exibe|exibir|exiba|ativa|ativar|ative) (o |a )?(hora|clima|relogio)\b/.test(n)){horaClima(true);falar('Hora e clima na tela, Senhor.')}
   else if(/\b(esconde|esconder|esconda|oculta|ocultar|oculte) (o |a )?(menu|barra)\b/.test(n)){barra(false);falar('Menu escondido, Senhor.')}
   else if(/\b(mostra|mostrar|mostre|exibe|exibir|exiba) (o |a )?(menu|barra)\b/.test(n)){barra(true);falar('Menu na tela, Senhor.')}
@@ -593,6 +595,14 @@ let verHora=ler('horaClima',true);
 function horaClima(ver){verHora=ver;$('relogio').closest('.grade').style.display=ver?'':'none';$('alternaHora').style.opacity=ver?1:.45;gravar('horaClima',ver)}
 $('alternaHora').onclick=()=>horaClima(!verHora);
 horaClima(verHora);
+</script>
+<button id="alternaPainel" aria-label="Mostrar ou esconder o painel">👁</button>
+<style>#alternaPainel{position:fixed;left:0;top:calc(58% - 120px);z-index:35;width:30px;height:52px;padding:0;border-radius:0 12px 12px 0;background:#06151dcc;border-left:0;font-size:15px}
+body.sempainel .atalhos,body.sempainel .grade:has(#sis),body.sempainel #log,body.sempainel .linha:has(#txt),body.sempainel details{display:none!important}</style>
+<script>
+function painel(ver){document.body.classList.toggle('sempainel',!ver);$('alternaPainel').style.opacity=ver?1:.45;gravar('painel',ver)}
+$('alternaPainel').onclick=()=>painel(document.body.classList.contains('sempainel'));
+painel(ler('painel',true));
 </script>
 </body>
 </html>
