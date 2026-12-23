@@ -226,7 +226,9 @@ async function comando(original){
   const APPS={whatsapp:'whatsapp://',youtube:'youtube://',spotify:'spotify://',instagram:'instagram://',mapas:'maps://',musica:'music://'};
   const alvo=n.replace(/whats ?app|whats\b|\bzap\b/,'whatsapp').replace(/you ?tube/,'youtube');
   const app=/\b(abra|abre|abrir|abri)\b/.test(alvo)?Object.keys(APPS).find(k=>alvo.includes(k)):undefined, vol=n.match(/\b(aumenta|aumentar|aumente|abaixa|abaixar|abaixe|diminui|diminuir|diminua|coloca|coloque|bota)?\s?(o )?volume\b/);
-  if(/\b(esconde|esconder|esconda|oculta|ocultar|oculte) (o |a )?(menu|barra)\b/.test(n)){barra(false);falar('Menu escondido, Senhor.')}
+  if(/\b(esconde|esconder|esconda|oculta|ocultar|oculte|desativa|desativar|desative) (o |a )?(hora|clima|relogio)\b/.test(n)){horaClima(false);falar('Hora e clima escondidos, Senhor.')}
+  else if(/\b(mostra|mostrar|mostre|exibe|exibir|exiba|ativa|ativar|ative) (o |a )?(hora|clima|relogio)\b/.test(n)){horaClima(true);falar('Hora e clima na tela, Senhor.')}
+  else if(/\b(esconde|esconder|esconda|oculta|ocultar|oculte) (o |a )?(menu|barra)\b/.test(n)){barra(false);falar('Menu escondido, Senhor.')}
   else if(/\b(mostra|mostrar|mostre|exibe|exibir|exiba) (o |a )?(menu|barra)\b/.test(n)){barra(true);falar('Menu na tela, Senhor.')}
   else if(/\b(fecha|fechar|feche) (o )?(navegador|browser)\b/.test(n)){$('web').hidden=true;falar('Navegador fechado, Senhor.')}
   else if(/^(pode )?(abra|abre|abrir) (o )?(navegador|browser)$|^(pesquise|pesquisa|pesquisar|busque|buscar) /.test(n)){
@@ -393,7 +395,7 @@ $('orbe').onclick=()=>$('nucleo').click();
 $('xm').onclick=fecharMapa;
 </script>
 <div id="web" hidden>
-<div class="linha"><input id="url" type="search" placeholder="Pesquisar ou digitar endereço"><button id="ir">Ir</button></div>
+<div class="linha"><input id="url" type="search" placeholder="Pesquisar ou digitar endereço"><button id="ir">Ir</button><button id="img">Imagens</button></div>
 <div id="res"></div><iframe id="quadro" sandbox="allow-scripts allow-same-origin allow-forms allow-popups" referrerpolicy="no-referrer" hidden></iframe>
 <div class="linha"><button id="safari">Abrir no Safari</button><button id="fw">JARVIS 🎙️</button><button id="xw">✕</button></div>
 </div>
@@ -409,6 +411,8 @@ function abrirSite(u){endereco=u;$('url').value=u;$('res').hidden=true;$('quadro
 async function navegar(q){
   $('web').hidden=false;
   if(!q)return 'Navegador aberto, Senhor.';
+  const im=q.match(/^(?:imagens?|fotos?)(?: d[eoa]s?)? (.+)/i);
+  if(im)return buscarImagens(im[1]);
   if(/^(https?:\/\/)?[^\s]+\.[a-z]{2,}(\/\S*)?$/i.test(q)){
     const u='https://'+q.replace(/^https?:\/\//i,'');
     if(new URL(u).origin===location.origin)return 'Esse endereço é o meu próprio, Senhor.';
@@ -479,6 +483,116 @@ function barra(ver){
 }
 $('alterna').onclick=()=>barra(document.body.classList.contains('sembarra'));
 barra(ler('barra',true));
+</script>
+<style>
+.solta{position:absolute;z-index:30;touch-action:none}
+.solta img{display:block;width:100%;border:1px solid var(--azul);border-radius:10px;box-shadow:0 0 18px #38d5ff66;-webkit-user-drag:none;-webkit-touch-callout:none}
+.solta div{display:flex;gap:4px;justify-content:center;margin-top:4px}.solta button{padding:2px 10px;font-size:16px;background:#06151ddd}
+#grade{display:grid;grid-template-columns:1fr 1fr;gap:6px}#grade img{width:100%;height:130px;object-fit:cover;border-radius:8px}
+.tam{display:flex;align-items:center;gap:8px;font-size:11px;color:var(--azul);margin:6px 0}.tam input{flex:1}
+#nucleo{margin-left:auto;margin-right:auto}
+</style>
+<script>
+let soltas=ler('imagens',[]),fimPinca=0,pincando=false;
+function pinca(el,atual,mudar,fim){
+  let d0,w0;
+  const dist=t=>Math.hypot(t[0].clientX-t[1].clientX,t[0].clientY-t[1].clientY);
+  el.style.touchAction='none';
+  el.addEventListener('touchstart',e=>{if(e.touches.length===2){e.preventDefault();pincando=true;d0=dist(e.touches);w0=atual()}},{passive:false});
+  el.addEventListener('touchmove',e=>{if(d0&&e.touches.length===2){e.preventDefault();mudar(w0*dist(e.touches)/d0)}},{passive:false});
+  const soltar=e=>{if(d0&&e.touches.length<2){d0=0;fimPinca=Date.now();fim()}if(!e.touches.length)pincando=false};
+  el.addEventListener('touchend',soltar);el.addEventListener('touchcancel',soltar);
+}
+const salvarSoltas=()=>{try{localStorage.setItem('imagens',JSON.stringify(soltas))}catch{mostrar('jarvis','Não há espaço para guardar essa imagem, Senhor.')}};
+function desenhar(d){
+  const c=document.createElement('div');c.className='solta';
+  const i=new Image();i.src=d.src;i.draggable=false;
+  const barraImg=document.createElement('div');c.append(i,barraImg);
+  const aplicar=()=>{c.style.left=d.x+'px';c.style.top=d.y+'px';c.style.width=d.w+'px'};
+  for(const [t,f] of [['✕',()=>{soltas=soltas.filter(x=>x!==d);c.remove()}]]){
+    const b=document.createElement('button');b.textContent=t;b.onclick=()=>{f();aplicar();salvarSoltas()};barraImg.append(b);
+  }
+  let p;
+  i.onpointerdown=e=>{p=[e.clientX-d.x,e.clientY-d.y];i.setPointerCapture(e.pointerId)};
+  i.onpointermove=e=>{if(!p||pincando){p=null;return}d.x=Math.max(0,Math.min(innerWidth-60,e.clientX-p[0]));d.y=Math.max(0,e.clientY-p[1]);aplicar()};
+  i.onpointerup=i.onpointercancel=()=>{p=null;salvarSoltas()};
+  pinca(c,()=>d.w,v=>{d.w=Math.max(60,Math.min(innerWidth,v));aplicar()},salvarSoltas);
+  aplicar();document.body.append(c);
+}
+function levar(src){
+  const r=$('nucleo').getBoundingClientRect();
+  const d={src,w:120,x:innerWidth-128,y:r.top+scrollY+20};
+  soltas.push(d);desenhar(d);salvarSoltas();
+  $('web').hidden=true;scrollTo(0,0);
+}
+function segurar(i,acao){
+  let t,x,y;
+  const para=()=>clearTimeout(t);
+  i.draggable=false;i.style.webkitTouchCallout=i.style.webkitUserSelect='none';
+  i.oncontextmenu=e=>e.preventDefault();
+  i.onpointerdown=e=>{para();x=e.clientX;y=e.clientY;t=setTimeout(acao,500)};
+  i.onpointermove=e=>{if(Math.hypot(e.clientX-x,e.clientY-y)>10)para()};
+  i.onpointerup=i.onpointercancel=i.onpointerleave=para;
+}
+function opcao(src){
+  $('opcao')?.remove();
+  const f=document.createElement('div');f.id='opcao';
+  f.style.cssText='position:fixed;inset:0;z-index:80;background:#000a;display:flex;flex-direction:column;gap:10px;align-items:center;justify-content:center';
+  const sim=document.createElement('button'),nao=document.createElement('button');
+  sim.textContent='Levar para o menu';nao.textContent='Cancelar';
+  sim.style.background=nao.style.background='#06151d';
+  const abriu=Date.now();
+  sim.onclick=()=>{if(Date.now()-abriu<300)return;f.remove();levar(src)};
+  nao.onclick=()=>{if(Date.now()-abriu>=300)f.remove()};
+  f.append(sim,nao);document.body.append(f);
+}
+async function buscarImagens(q){
+  $('url').value=q;endereco='https://www.google.com/search?udm=2&q='+encodeURIComponent(q);
+  $('quadro').hidden=true;$('res').hidden=false;$('res').textContent='Buscando imagens...';
+  try{
+    const r=await fetch('https://commons.wikimedia.org/w/api.php?action=query&generator=search&gsrnamespace=6&gsrlimit=20&prop=imageinfo&iiprop=url|mime&iiurlwidth=500&format=json&origin=*&gsrsearch='+encodeURIComponent(q));
+    const itens=Object.values((await r.json()).query?.pages||{}).map(p=>p.imageinfo?.[0]).filter(i=>i?.thumburl&&/^image/.test(i.mime));
+    if(!itens.length){$('res').textContent='Nenhuma imagem encontrada.';return 'Não encontrei imagens, Senhor.'}
+    const g=document.createElement('div');g.id='grade';
+    for(const it of itens){const i=new Image();i.src=it.thumburl;segurar(i,()=>opcao(it.thumburl));g.append(i)}
+    $('res').replaceChildren(g);
+    return 'Segure uma imagem para levá-la ao menu, Senhor.';
+  }catch{$('res').textContent='';return 'Não consegui buscar imagens, Senhor.'}
+}
+$('img').onclick=async()=>{liberarVoz();const q=$('url').value.trim();if(q)await buscarImagens(q)};
+function medir(v){$('nucleo').style.width=$('nucleo').style.height=Math.max(110,Math.min(v,innerWidth-24))+'px'}
+medir(ler('tamanho',260));
+pinca($('nucleo'),()=>$('nucleo').offsetWidth,medir,()=>gravar('tamanho',$('nucleo').offsetWidth));
+$('nucleo').addEventListener('click',e=>{if(Date.now()-fimPinca<500)e.stopImmediatePropagation()},true);
+{
+  const nuc=$('nucleo');let pos=ler('posicao',{x:0,y:0}),ini,andou;
+  const por=()=>{nuc.style.left=pos.x+'px';nuc.style.top=pos.y+'px';nuc.style.zIndex=25};
+  nuc.style.webkitUserSelect=nuc.style.webkitTouchCallout='none';
+  por();
+  nuc.addEventListener('pointerdown',e=>{ini={px:e.clientX,py:e.clientY,x:pos.x,y:pos.y};andou=false});
+  addEventListener('pointermove',e=>{
+    if(!ini)return;
+    if(pincando){ini=null;return}
+    const dx=e.clientX-ini.px,dy=e.clientY-ini.py;
+    if(!andou&&Math.hypot(dx,dy)<10)return;
+    andou=true;
+    const r=nuc.getBoundingClientRect(),baseX=r.left-pos.x,baseY=r.top+scrollY-pos.y;
+    pos.x=Math.max(-baseX,Math.min(innerWidth-r.width-baseX,ini.x+dx));
+    pos.y=Math.max(-baseY,Math.min(document.documentElement.scrollHeight-r.height-baseY,ini.y+dy));
+    por();
+  });
+  const fim=()=>{if(ini&&andou){fimPinca=Date.now();gravar('posicao',pos)}ini=null};
+  addEventListener('pointerup',fim);addEventListener('pointercancel',fim);
+}
+soltas.forEach(desenhar);
+</script>
+<button id="alternaHora" aria-label="Mostrar ou esconder hora e clima">🕒</button>
+<style>#alternaHora{position:fixed;left:0;top:calc(58% - 60px);z-index:35;width:30px;height:52px;padding:0;border-radius:0 12px 12px 0;background:#06151dcc;border-left:0;font-size:15px}</style>
+<script>
+let verHora=ler('horaClima',true);
+function horaClima(ver){verHora=ver;$('relogio').closest('.grade').style.display=ver?'':'none';$('alternaHora').style.opacity=ver?1:.45;gravar('horaClima',ver)}
+$('alternaHora').onclick=()=>horaClima(!verHora);
+horaClima(verHora);
 </script>
 </body>
 </html>
