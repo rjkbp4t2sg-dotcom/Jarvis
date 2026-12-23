@@ -721,8 +721,9 @@ new MutationObserver(m=>m.forEach(x=>x.addedNodes.forEach(c=>{if(c.classList?.co
 </script>
 <div id="jornal" hidden>
 <div id="canais"></div><iframe id="aovivo" allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowfullscreen referrerpolicy="strict-origin-when-cross-origin"></iframe>
-<p id="obs">Se o vídeo não aparecer, toque em "Abrir no YouTube".</p>
-<button id="noYoutube">Abrir no YouTube</button><button id="xj">✕ Fechar</button>
+<p id="obs">Se aparecer "vídeo não disponível", abra no YouTube, copie o link da transmissão e cole aqui.</p>
+<div style="display:flex;gap:8px"><input id="linkVivo" type="url" placeholder="Colar link do YouTube" style="flex:1;min-width:0"><button id="verLink">Ver</button></div>
+<button id="noYoutube">Abrir no YouTube</button><button id="soltarJornal">Levar para o menu</button><button id="xj">✕ Fechar</button>
 </div>
 <style>
 #jornal{position:fixed;inset:0;bottom:var(--barra);z-index:46;background:#050b14;display:flex;flex-direction:column;justify-content:center;gap:10px;padding:calc(env(safe-area-inset-top) + 8px) 8px 8px}#jornal[hidden]{display:none}
@@ -734,13 +735,40 @@ let canal=0;
 function abrirJornal(i){
   canal=i;fecharHud();fecharMapa();$('web').hidden=true;$('jornal').hidden=false;
   $('aovivo').src='https://www.youtube.com/embed/live_stream?channel='+CANAIS[i][1]+'&autoplay=1&playsinline=1';
+  const salvo=ler('links',{})[i];if(salvo)$('aovivo').src='https://www.youtube.com/embed/'+salvo+'?autoplay=1&playsinline=1';
   return 'Abrindo '+CANAIS[i][0]+', Senhor.';
 }
 function fecharJornal(){$('jornal').hidden=true;$('aovivo').removeAttribute('src')}
 CANAIS.forEach((c,i)=>{const b=document.createElement('button');b.textContent=c[0];b.onclick=()=>abrirJornal(i);$('canais').append(b)});
 $('noYoutube').onclick=()=>window.open('https://www.youtube.com/@'+CANAIS[canal][2]+'/live','_blank','noopener');
 $('xj').onclick=fecharJornal;
+const idDe=t=>t.match(/(?:youtu\.be\/|[?&]v=|\/live\/|\/embed\/|\/shorts\/)([\w-]{11})/)?.[1];
+function tocar(id){$('aovivo').src='https://www.youtube.com/embed/'+id+'?autoplay=1&playsinline=1'}
+$('verLink').onclick=()=>{
+  const id=idDe($('linkVivo').value);
+  if(!id){$('obs').textContent='Não reconheci esse link. Copie o link do vídeo no YouTube.';return}
+  const salvos=ler('links',{});salvos[canal]=id;gravar('links',salvos);$('linkVivo').value='';tocar(id);
+};
 $('barra').addEventListener('click',fecharJornal,true);
+</script>
+<script>
+$('soltarJornal').onclick=()=>{
+  const src=$('aovivo').getAttribute('src');if(!src)return;
+  const c=document.createElement('div');c.className='solta';
+  const q=document.createElement('iframe');q.src=src;q.allow='autoplay; encrypted-media; picture-in-picture; fullscreen';q.allowFullscreen=true;q.referrerPolicy='strict-origin-when-cross-origin';
+  q.style.cssText='display:block;width:100%;aspect-ratio:16/9;border:1px solid var(--azul);border-radius:10px;background:#000';
+  const b=document.createElement('div'),alca=document.createElement('button'),menos=document.createElement('button'),mais=document.createElement('button'),x=document.createElement('button');
+  alca.textContent='✥ Mover';menos.textContent='−';mais.textContent='+';x.textContent='✕';b.append(alca,menos,mais,x);c.append(q,b);
+  const d={x:8,y:90,w:Math.min(300,innerWidth-16)};
+  const aplicar=()=>{d.w=Math.max(200,Math.min(innerWidth-4,d.w));c.style.left=d.x+'px';c.style.top=d.y+'px';c.style.width=d.w+'px'};
+  menos.onclick=()=>{d.w-=40;aplicar()};mais.onclick=()=>{d.w+=40;aplicar()};x.onclick=()=>c.remove();
+  let p;alca.style.touchAction='none';
+  alca.onpointerdown=e=>{p=[e.clientX-d.x,e.clientY+scrollY-d.y];alca.setPointerCapture(e.pointerId)};
+  alca.onpointermove=e=>{if(!p||pincando){p=null;return}d.x=Math.max(0,Math.min(innerWidth-60,e.clientX-p[0]));d.y=Math.max(0,e.clientY+scrollY-p[1]);aplicar()};
+  alca.onpointerup=alca.onpointercancel=()=>p=null;
+  pinca(b,()=>d.w,v=>{d.w=v;aplicar()},()=>{});
+  aplicar();document.body.append(c);fecharJornal();scrollTo(0,0);
+};
 </script>
 </body>
 </html>
